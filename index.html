@@ -1,0 +1,183 @@
+
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riyaaz & Study Timer</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background-color: #0f172a; color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; }
+        .card { background: #1e293b; border-radius: 24px; padding: 30px 20px; width: 100%; max-width: 380px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); border: 1px solid #334155; }
+        h1 { font-size: 1.4rem; margin-bottom: 6px; color: #a78bfa; }
+        p.sub { font-size: 0.85rem; color: #94a3b8; margin-bottom: 20px; }
+        .streak-box { background: #2e1065; border: 1px solid #7c3aed; padding: 10px 18px; border-radius: 50px; margin-bottom: 20px; color: #ddd6fe; font-weight: bold; font-size: 0.95rem; display: inline-block; }
+        .timer-display { font-size: 4.2rem; font-weight: 800; font-family: monospace; margin: 10px 0; color: #38bdf8; letter-spacing: 2px; }
+        .presets { display: flex; gap: 8px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap; }
+        .btn-preset { background: #334155; color: #f8fafc; border: none; padding: 8px 14px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .btn-preset:active { background: #475569; transform: scale(0.95); }
+        .controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
+        .btn-main { background: #10b981; color: white; border: none; padding: 14px 28px; border-radius: 14px; font-size: 1.1rem; font-weight: bold; cursor: pointer; flex: 1; }
+        .btn-main.pause { background: #f59e0b; }
+        .btn-reset { background: #475569; color: white; border: none; padding: 14px 20px; border-radius: 14px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        .input-group { display: flex; justify-content: center; align-items: center; gap: 8px; background: #0f172a; padding: 10px; border-radius: 12px; }
+        .input-group label { font-size: 0.85rem; color: #94a3b8; }
+        .input-group input { width: 65px; padding: 6px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: white; text-align: center; font-size: 1rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>🎵 Riyaaz & Study Timer</h1>
+        <p class="sub">डेली प्रैक्टिस और स्टडी ट्रैकर</p>
+
+        <div class="streak-box">
+            🔥 Daily Streak: <span id="streakCount">0</span> Days
+        </div>
+
+        <div class="timer-display" id="timer">25:00</div>
+
+        <div class="presets">
+            <button class="btn-preset" onclick="setTimer(15)">15M</button>
+            <button class="btn-preset" onclick="setTimer(30)">30M</button>
+            <button class="btn-preset" onclick="setTimer(45)">45M</button>
+            <button class="btn-preset" onclick="setTimer(60)">1H</button>
+        </div>
+
+        <div class="controls">
+            <button class="btn-main" id="startBtn" onclick="toggleTimer()">Start</button>
+            <button class="btn-reset" onclick="resetTimer()">Reset</button>
+        </div>
+
+        <div class="input-group">
+            <label>कस्टम मिनट:</label>
+            <input type="number" id="customMinutes" min="1" max="180" placeholder="Min" onchange="setCustomTimer()">
+        </div>
+    </div>
+
+    <script>
+        let totalSeconds = 25 * 60;
+        let initialSeconds = 25 * 60;
+        let timerInterval = null;
+        let isRunning = false;
+        let audioCtx = null;
+
+        window.onload = function() {
+            loadStreak();
+            updateDisplay();
+        };
+
+        // मोबाइल ब्राउज़र के लिए ऑडियो अनलॉक फंक्शन
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function updateDisplay() {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            document.getElementById('timer').innerText = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function setTimer(minutes) {
+            pauseTimer();
+            totalSeconds = minutes * 60;
+            initialSeconds = totalSeconds;
+            updateDisplay();
+        }
+
+        function setCustomTimer() {
+            const val = parseInt(document.getElementById('customMinutes').value);
+            if (val && val > 0) {
+                setTimer(val);
+            }
+        }
+
+        function toggleTimer() {
+            initAudio(); // यूज़र टच से ऑडियो एक्टिव करना
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function startTimer() {
+            if (totalSeconds <= 0) return;
+            isRunning = true;
+            document.getElementById('startBtn').innerText = 'Pause';
+            document.getElementById('startBtn').classList.add('pause');
+
+            timerInterval = setInterval(() => {
+                totalSeconds--;
+                updateDisplay();
+
+                if (totalSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    isRunning = false;
+                    document.getElementById('startBtn').innerText = 'Start';
+                    document.getElementById('startBtn').classList.remove('pause');
+                    playBeepSound();
+                    updateStreak();
+                    alert('🎉 शाबाश! आपका रियाज़/सेशन पूरा हो गया!');
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.getElementById('startBtn').innerText = 'Start';
+            document.getElementById('startBtn').classList.remove('pause');
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            totalSeconds = initialSeconds;
+            updateDisplay();
+        }
+
+        function playBeepSound() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.5);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 1.5);
+            } catch(e) {
+                console.log('Audio error:', e);
+            }
+        }
+
+        function loadStreak() {
+            const savedStreak = localStorage.getItem('riyaaz_streak') || 0;
+            document.getElementById('streakCount').innerText = savedStreak;
+        }
+
+        function updateStreak() {
+            const today = new Date().toDateString();
+            const lastDate = localStorage.getItem('riyaaz_last_date');
+            let currentStreak = parseInt(localStorage.getItem('riyaaz_streak') || '0');
+
+            if (lastDate !== today) {
+                currentStreak += 1;
+                localStorage.setItem('riyaaz_streak', currentStreak);
+                localStorage.setItem('riyaaz_last_date', today);
+                document.getElementById('streakCount').innerText = currentStreak;
+            }
+        }
+    </script>
+</body>
+</html>
